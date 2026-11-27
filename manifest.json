@@ -1,0 +1,11 @@
+{
+  "name": "Maqueta 3D Terremoto",
+  "short_name": "Terremoto3D",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#050812",
+  "theme_color": "#ff7a59",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" }
+  ]
+}

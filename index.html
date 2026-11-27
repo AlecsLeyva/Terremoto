@@ -1,0 +1,1565 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Maqueta 3D Terremoto</title>
+<link rel="manifest" href="manifest.json" />
+<meta name="theme-color" content="#ff7a59" />
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; overflow: hidden; font-family: 'Segoe UI', system-ui, sans-serif; background: #050812; color: #e6e9f0; }
+  #canvas { position: fixed; inset: 0; z-index: 0; }
+  .panel {
+    position: fixed; top: 16px; left: 16px; z-index: 10;
+    background: rgba(12, 16, 28, 0.88); backdrop-filter: blur(10px);
+    border: 1px solid rgba(255,255,255,0.08); border-radius: 14px;
+    padding: 12px; width: 350px; box-shadow: 0 10px 40px rgba(0,0,0,0.5); max-height: 95vh; overflow-y: auto;
+  }
+  .panel h1 { font-size: 16px; margin-bottom: 2px; color: #ff7a59; }
+  .panel .sub { font-size: 10.5px; opacity: 0.7; margin-bottom: 8px; }
+  .row { margin-bottom: 6px; }
+  .row label { display: flex; justify-content: space-between; font-size: 11.5px; margin-bottom: 2px; }
+  input[type=range] { width: 100%; accent-color: #ff7a59; }
+  .btns { display: flex; gap: 5px; margin-top: 5px; flex-wrap: wrap; }
+  button {
+    flex: 1; min-width: 70px; padding: 6px 7px; border: 0; border-radius: 7px; cursor: pointer;
+    background: #ff7a59; color: #fff; font-weight: 600; font-size: 11px;
+    transition: transform .1s, background .2s;
+  }
+  button:hover { background: #ff5a33; }
+  button:active { transform: scale(0.97); }
+  button.secondary { background: #2a3350; }
+  button.secondary:hover { background: #3a4568; }
+  button.toggle.on { background: #3a6b99; }
+  button.edu.on { background: #3a8a5b; }
+  button.hist { background: #6b4f99; }
+  button.hist:hover { background: #8a6bb3; }
+  button.editor.on { background: #b36b3a; }
+  .legend {
+    position: fixed; bottom: 16px; left: 16px; z-index: 10;
+    background: rgba(12,16,28,0.88); backdrop-filter: blur(10px);
+    border: 1px solid rgba(255,255,255,0.08); border-radius: 12px;
+    padding: 9px 13px; font-size: 11px; max-width: 380px; line-height: 1.4;
+  }
+  .legend b { color: #ff7a59; }
+  .info {
+    position: fixed; top: 16px; right: 16px; z-index: 10;
+    background: rgba(12,16,28,0.88); backdrop-filter: blur(10px);
+    border: 1px solid rgba(255,255,255,0.08); border-radius: 12px;
+    padding: 11px 13px; font-size: 11px; width: 290px;
+  }
+  .info h3 { font-size: 12px; color: #7ad7ff; margin-bottom: 5px; }
+  .info .stat { display: flex; justify-content: space-between; margin: 2px 0; opacity: 0.9; }
+  .info .stat span:last-child { color: #ff7a59; font-weight: 600; }
+  .wavebox { margin-top: 7px; background: rgba(0,0,0,0.3); border-radius: 8px; padding: 4px; }
+  .wavebox canvas { width: 100%; height: 55px; display: block; }
+  .eduoverlay {
+    position: fixed; bottom: 80px; right: 16px; z-index: 10; width: 300px;
+    background: rgba(20,40,30,0.88); backdrop-filter: blur(10px);
+    border: 1px solid rgba(80,200,120,0.3); border-radius: 12px;
+    padding: 11px 13px; font-size: 11px; line-height: 1.4; display: none;
+  }
+  .eduoverlay h4 { color: #7dffb0; margin-bottom: 5px; font-size: 12.5px; }
+  .eduoverlay li { margin: 2px 0; }
+  .simoverlay {
+    position: fixed; bottom: 80px; left: 50%; transform: translateX(-50%); z-index: 10; width: 420px;
+    background: rgba(40,20,60,0.9); backdrop-filter: blur(10px);
+    border: 1px solid rgba(200,120,255,0.3); border-radius: 12px;
+    padding: 12px 14px; font-size: 11.5px; line-height: 1.45; display: none;
+  }
+  .simoverlay h4 { color: #d8a0ff; margin-bottom: 6px; font-size: 13px; }
+  .simoverlay .step { margin: 4px 0; padding: 4px 8px; border-radius: 6px; background: rgba(255,255,255,0.05); }
+  .simoverlay .step.done { background: rgba(80,200,120,0.25); text-decoration: line-through; opacity: 0.7; }
+  .simoverlay .step.active { background: rgba(200,120,255,0.25); font-weight: 600; }
+  .hint { position: fixed; bottom: 16px; right: 16px; z-index: 10; font-size: 10px; opacity: 0.5; }
+  .section { font-size: 10.5px; opacity: 0.6; margin: 8px 0 3px; text-transform: uppercase; letter-spacing: 0.5px; }
+  .qrbox { position: fixed; bottom: 80px; right: 16px; z-index: 10; background: rgba(12,16,28,0.9); padding: 10px; border-radius: 10px; display: none; }
+  .qrbox img { width: 160px; height: 160px; }
+  .subtitle {
+    position: fixed; bottom: 60px; left: 50%; transform: translateX(-50%); z-index: 10;
+    background: rgba(0,0,0,0.7); color: #fff; padding: 8px 14px; border-radius: 8px;
+    font-size: 12px; max-width: 60%; text-align: center; display: none;
+  }
+  .hc .panel, .hc .info, .hc .legend { background: rgba(0,0,0,0.95); border: 2px solid #fff; }
+  .hc button { border: 2px solid #fff; }
+  .daltonic { filter: url('#daltonic'); }
+</style>
+<!-- Filtro para daltonismo (protanopia aproximada) -->
+<svg style="position:absolute;width:0;height:0;">
+  <defs>
+    <filter id="daltonic">
+      <feColorMatrix type="matrix" values="0.567,0.433,0,0,0 0.558,0.442,0,0,0 0,0.242,0.758,0,0 0,0,0,1,0"/>
+    </filter>
+  </defs>
+</svg>
+</head>
+<body>
+<canvas id="canvas"></canvas>
+
+<div class="panel">
+  <h1>Maqueta 3D Terremoto</h1>
+  <div class="sub">Simulación 3D de un terremoto. Clic en suelo = epicentro.</div>
+
+  <div class="section">Sismo</div>
+  <div class="row">
+    <label>Magnitud (Richter) <span id="magVal">6.5</span></label>
+    <input type="range" id="mag" min="2" max="9.5" step="0.1" value="6.5">
+  </div>
+  <div class="row">
+    <label>Frecuencia <span id="freqVal">4.0</span></label>
+    <input type="range" id="freq" min="1" max="12" step="0.5" value="4">
+  </div>
+  <div class="row">
+    <label>Duración (s) <span id="durVal">10</span></label>
+    <input type="range" id="dur" min="3" max="30" step="1" value="10">
+  </div>
+  <div class="btns">
+    <button id="play">▶ Disparar</button>
+    <button id="reset" class="secondary">↻ Reiniciar</button>
+  </div>
+
+  <div class="section">Entorno</div>
+  <div class="row">
+    <label>Hora del día <span id="timeVal">14:00</span></label>
+    <input type="range" id="timeofday" min="0" max="24" step="0.5" value="14">
+  </div>
+  <div class="btns">
+    <button id="rain" class="secondary toggle">🌧 Lluvia</button>
+  </div>
+
+  <div class="section">Audio y accesibilidad</div>
+  <div class="btns">
+    <button id="ambient" class="secondary toggle">🔊 Sonido ambiental</button>
+    <button id="subtitles" class="secondary toggle">💬 Subtítulos</button>
+    <button id="hc" class="secondary toggle">🔲 Alto contraste</button>
+    <button id="dalton" class="secondary toggle">🎨 Daltonismo</button>
+    <button id="simulacro" class="secondary">🚨 Simulacro guiado</button>
+  </div>
+
+  <div class="section">Construcción</div>
+  <div class="btns">
+    <button id="editor" class="secondary editor">🏗 Editor de ciudad</button>
+    <button id="edu" class="secondary edu">📚 Modo educativo</button>
+  </div>
+
+  <div class="section">Casos históricos</div>
+  <div class="btns">
+    <button class="hist" data-case="mexico">México 1985 (8.1)</button>
+    <button class="hist" data-case="chile">Chile 2010 (8.8)</button>
+  </div>
+  <div class="btns">
+    <button class="hist" data-case="japan">Japón 2011 (9.0)</button>
+    <button class="hist" data-case="turkey">Turquía 2023 (7.8)</button>
+  </div>
+  <div style="margin-top:6px;font-size:10.5px;opacity:0.7;">Epicentro: <span id="epiTxt">centro</span> · Clic en suelo para mover. Editor: clic añade/elimina.</div>
+</div>
+
+<div class="info">
+  <h3>Estado del sismo</h3>
+  <div class="stat"><span>Magnitud</span><span id="sMag">—</span></div>
+  <div class="stat"><span>Tiempo</span><span id="sTime">0.0 s</span></div>
+  <div class="stat"><span>Intensidad (Mercalli)</span><span id="sInt">—</span></div>
+  <div class="stat"><span>PGA est.</span><span id="sPga">—</span></div>
+  <div class="stat"><span>Edificios dañados/colaps.</span><span id="sDmg">0</span></div>
+  <div class="stat"><span>Grietas</span><span id="sCrk">0</span></div>
+  <div class="stat"><span>Víctimas est.</span><span id="sVic">0</span></div>
+  <div class="stat"><span>Personas evacuando</span><span id="sPpl">0</span></div>
+  <div class="stat"><span>Tsunami</span><span id="sTsu">No</span></div>
+  <div class="stat"><span>Población</span><span id="sPop">~12000</span></div>
+  <div class="stat"><span>Daño económico est.</span><span id="sEcon">0 USD</span></div>
+  <div class="wavebox"><canvas id="wave"></canvas></div>
+</div>
+
+<div class="eduoverlay" id="eduoverlay">
+  <h4>Qué hacer en un terremoto</h4>
+  <ul>
+    <li>Agáchate, cúbrete y sujétate (Drop, Cover, Hold on).</li>
+    <li>Aléjate de ventanas y objetos que puedan caer.</li>
+    <li>Si estás afuera, ve a una zona abierta (círculos verdes).</li>
+    <li>No uses ascensores ni escaleras durante el sismo.</li>
+    <li>Tras el sismo, revisa fugas de gas y corta la luz si hay daños.</li>
+    <li>Los edificios con aislamiento sísmico se mueven mucho menos.</li>
+    <li>Si hay tsunami, sube a terreno alto inmediatamente.</li>
+  </ul>
+</div>
+
+<div class="simoverlay" id="simoverlay">
+  <h4>🚨 Simulacro guiado</h4>
+  <div id="simsteps"></div>
+  <div class="btns" style="margin-top:8px;">
+    <button id="simnext" class="secondary">Siguiente paso</button>
+    <button id="simclose" class="secondary">Cerrar</button>
+  </div>
+</div>
+
+<div class="qrbox" id="qrbox">
+  <img id="qrimg" alt="QR" />
+  <div style="font-size:10px;margin-top:6px;opacity:0.7;text-align:center;">Escanea para compartir</div>
+</div>
+
+<div class="subtitle" id="subtitle"></div>
+<div id="caseinfo" style="position:fixed;bottom:80px;left:50%;transform:translateX(-50%);z-index:10;max-width:500px;background:rgba(20,30,60,0.92);backdrop-filter:blur(10px);border:1px solid rgba(100,150,255,0.3);border-radius:12px;padding:12px 16px;font-size:11.5px;line-height:1.45;display:none;"></div>
+
+<div class="legend">
+  <b>¿Qué es un terremoto?</b> Es la liberación súbita de energía en la corteza terrestre por el movimiento de placas tectónicas. Cuando las placas se atascan y luego se liberan, generan ondas sísmicas que sacuden el suelo. Zonas verdes = áreas seguras de evacuación.
+</div>
+<div class="hint">Arrastra · Rueda zoom · Clic derecho pan · Clic izq. en suelo = epicentro · Editor: clic añade/elimina</div>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/",
+    "cannon-es": "https://cdn.jsdelivr.net/npm/cannon-es@0.20.0/dist/cannon-es.js"
+  }
+}
+</script>
+<script type="module">
+import * as THREE from 'three';
+import * as CANNON from 'cannon-es';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+
+const canvas = document.getElementById('canvas');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.0;
+
+const scene = new THREE.Scene();
+scene.fog = new THREE.Fog(0x8aa0c0, 55, 110);
+
+const camera = new THREE.PerspectiveCamera(55, window.innerWidth/window.innerHeight, 0.1, 250);
+camera.position.set(24, 18, 30);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.dampingFactor = 0.08;
+controls.maxPolarAngle = Math.PI/2 - 0.04;
+controls.minDistance = 10;
+controls.maxDistance = 80;
+
+let lowPerf = false;
+const composer = new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene, camera));
+const bloomPass = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.6, 0.4, 0.85);
+composer.addPass(bloomPass);
+
+// ---------- FISICA ----------
+const world = new CANNON.World();
+world.gravity.set(0, -9.82, 0);
+world.broadphase = new CANNON.NaiveBroadphase();
+const physBodies = [];
+
+const groundBody = new CANNON.Body({ mass: 0 });
+groundBody.addShape(new CANNON.Plane());
+groundBody.quaternion.setFromAxisAngle(new CANNON.Vec3(1,0,0), -Math.PI/2);
+world.addBody(groundBody);
+
+// ---------- TEXTURAS ----------
+function makeGroundTexture() {
+  const c = document.createElement('canvas'); c.width = 1024; c.height = 1024;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#3a5535'; ctx.fillRect(0,0,1024,1024);
+  for (let i=0;i<3000;i++){
+    ctx.fillStyle = `rgba(${50+Math.random()*50},${80+Math.random()*50},${40+Math.random()*40},0.4)`;
+    ctx.fillRect(Math.random()*1024, Math.random()*1024, 1+Math.random()*5, 1+Math.random()*5);
+  }
+  const roadW = 92; const cell = 1024/11;
+  for (let i=0;i<=10;i++){
+    ctx.fillStyle = '#262a30';
+    ctx.fillRect(0, i*cell - roadW/2, 1024, roadW);
+    ctx.fillRect(i*cell - roadW/2, 0, roadW, 1024);
+  }
+  ctx.fillStyle = '#7a7e86';
+  for (let i=0;i<=10;i++){
+    ctx.fillRect(0, i*cell - roadW/2 - 8, 1024, 8);
+    ctx.fillRect(0, i*cell + roadW/2, 1024, 8);
+    ctx.fillRect(i*cell - roadW/2 - 8, 0, 8, 1024);
+    ctx.fillRect(i*cell + roadW/2, 0, 8, 1024);
+  }
+  ctx.strokeStyle = '#d9c24a'; ctx.lineWidth = 2; ctx.setLineDash([18,14]);
+  for (let i=0;i<=10;i++){
+    ctx.beginPath(); ctx.moveTo(0, i*cell); ctx.lineTo(1024, i*cell); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(i*cell, 0); ctx.lineTo(i*cell, 1024); ctx.stroke();
+  }
+  ctx.setLineDash([]);
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.anisotropy = 8;
+  return tex;
+}
+const groundTex = makeGroundTexture();
+
+// ---------- ILUMINACION ----------
+const hemi = new THREE.HemisphereLight(0x9ec5ff, 0x2a3040, 0.55);
+scene.add(hemi);
+const sun = new THREE.DirectionalLight(0xfff1d6, 1.2);
+sun.position.set(30, 45, 20);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.camera.near = 1; sun.shadow.camera.far = 120;
+sun.shadow.camera.left = -45; sun.shadow.camera.right = 45;
+sun.shadow.camera.top = 45; sun.shadow.camera.bottom = -45;
+scene.add(sun);
+const ambient = new THREE.AmbientLight(0xffffff, 0.25);
+scene.add(ambient);
+
+let nightMode = false;
+const lamps = [];
+const lampLights = [];
+
+function setNight(on) {
+  nightMode = on;
+  const btn = document.getElementById('night');
+  if (btn) { btn.classList.toggle('on', on); btn.textContent = on ? '☀ Día' : '🌙 Noche'; }
+  updateLighting();
+}
+function updateLighting() {
+  if (nightMode) {
+    scene.background = new THREE.Color(0x0a0e1a);
+    scene.fog = new THREE.Fog(0x0a0e1a, 30, 80);
+    sun.intensity = 0.05; hemi.intensity = 0.15; ambient.intensity = 0.1;
+    renderer.toneMappingExposure = 0.9;
+    lampLights.forEach(l => { if (!powerOut) l.intensity = 1.2; });
+  } else {
+    scene.background = new THREE.Color(0x8aa0c0);
+    scene.fog = new THREE.Fog(0x8aa0c0, 55, 110);
+    sun.intensity = 1.2; hemi.intensity = 0.55; ambient.intensity = 0.25;
+    renderer.toneMappingExposure = 1.0;
+    lampLights.forEach(l => { if (!powerOut) l.intensity = 0.15; });
+  }
+}
+
+const timeSlider = document.getElementById('timeofday');
+function applyTimeOfDay(v) {
+  const hour = v;
+  document.getElementById('timeVal').textContent = String(Math.floor(hour)).padStart(2,'0') + ':' + (hour%1>=0.5?'30':'00');
+  const isNight = hour < 6 || hour > 19;
+  const ang = ((hour - 6) / 12) * Math.PI;
+  sun.position.set(Math.cos(ang)*40, Math.sin(ang)*45 + 5, 20);
+  sun.intensity = isNight ? 0.05 : 0.6 + Math.sin(ang)*0.8;
+  hemi.intensity = isNight ? 0.15 : 0.55;
+  ambient.intensity = isNight ? 0.1 : 0.25;
+  scene.background = new THREE.Color(isNight ? 0x0a0e1a : 0x8aa0c0);
+  scene.fog = new THREE.Fog(isNight ? 0x0a0e1a : 0x8aa0c0, isNight?30:55, isNight?80:110);
+}
+timeSlider.addEventListener('input', e => applyTimeOfDay(parseFloat(e.target.value)));
+applyTimeOfDay(14);
+
+// ---------- SUELO ----------
+const groundSize = 100;
+const groundGeo = new THREE.PlaneGeometry(groundSize, groundSize, 80, 80);
+const groundMat = new THREE.MeshStandardMaterial({ map: groundTex, roughness: 0.85, metalness: 0.05 });
+const ground = new THREE.Mesh(groundGeo, groundMat);
+ground.rotation.x = -Math.PI/2;
+ground.receiveShadow = true;
+scene.add(ground);
+const groundBase = groundGeo.attributes.position.array.slice();
+
+// ---------- ZONAS SEGURAS ----------
+const safeZones = [];
+function makeSafeZone(x,z) {
+  const m = new THREE.Mesh(new THREE.CircleGeometry(6, 32), new THREE.MeshBasicMaterial({color:0x3aff8a, transparent:true, opacity:0.18, side:THREE.DoubleSide}));
+  m.rotation.x = -Math.PI/2; m.position.set(x,0.02,z); scene.add(m);
+  const ring = new THREE.Mesh(new THREE.RingGeometry(5.6,6,32), new THREE.MeshBasicMaterial({color:0x3aff8a, transparent:true, opacity:0.5, side:THREE.DoubleSide}));
+  ring.rotation.x = -Math.PI/2; ring.position.set(x,0.03,z); scene.add(ring);
+  safeZones.push(new THREE.Vector3(x,0,z));
+}
+[[-40,-40],[40,-40],[-40,40],[40,40]].forEach(p=>makeSafeZone(p[0],p[1]));
+
+// ---------- EDIFICIOS ----------
+const buildings = [];
+const buildingGroup = new THREE.Group();
+scene.add(buildingGroup);
+const palette = [0x9aaec9, 0x8fa3bf, 0xa7b6cc, 0x7e8fa8, 0xb5c2d6, 0x6f7f99, 0xc2cad8];
+
+function makeFacadeTexture(baseColor, isolated) {
+  const c = document.createElement('canvas'); c.width = 128; c.height = 256;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#' + baseColor.toString(16).padStart(6,'0'); ctx.fillRect(0,0,128,256);
+  if (isolated) { ctx.fillStyle = '#ffcc33'; ctx.fillRect(0, 240, 128, 16); ctx.fillStyle = '#888'; ctx.fillRect(0,235,128,5); }
+  for (let y=12; y<230; y+=18) {
+    for (let x=10; x<118; x+=22) {
+      const lit = Math.random() < 0.35;
+      ctx.fillStyle = lit ? 'rgba(255,220,120,0.9)' : 'rgba(40,50,70,0.8)';
+      ctx.fillRect(x, y, 12, 12);
+      ctx.strokeStyle = 'rgba(0,0,0,0.4)'; ctx.strokeRect(x, y, 12, 12);
+    }
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.anisotropy = 4;
+  return t;
+}
+
+let isolatedMode = false;
+function makeBuilding(x, z, w, d, h) {
+  const color = palette[Math.floor(Math.random()*palette.length)];
+  const tex = makeFacadeTexture(color, isolatedMode);
+  const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.6, metalness: 0.1, emissive: new THREE.Color(0x111122), emissiveIntensity: 0.15 });
+  const geo = new THREE.BoxGeometry(w, h, d);
+  const m = new THREE.Mesh(geo, mat);
+  m.position.set(x, h/2, z);
+  m.castShadow = true; m.receiveShadow = true;
+  const roof = new THREE.Mesh(new THREE.BoxGeometry(w+0.1, 0.25, d+0.1), new THREE.MeshStandardMaterial({color:0x4a4f58, roughness:0.9}));
+  roof.position.y = h/2 + 0.125; m.add(roof);
+  if (Math.random() < 0.35) {
+    const ant = new THREE.Mesh(new THREE.CylinderGeometry(0.05,0.05,1.2,6), new THREE.MeshStandardMaterial({color:0x888,metalness:0.6}));
+    ant.position.set((Math.random()-0.5)*w*0.6, h/2+0.7, (Math.random()-0.5)*d*0.6);
+    m.add(ant);
+  }
+  const winMat = new THREE.MeshBasicMaterial({ color: 0xffe9a8, transparent: true, opacity: 0.0 });
+  const winGeo = new THREE.PlaneGeometry(w*0.85, h*0.85);
+  const win = new THREE.Mesh(winGeo, winMat);
+  win.position.set(0, 0, d/2 + 0.02);
+  m.add(win);
+  const em = new THREE.Mesh(new THREE.SphereGeometry(0.12,8,8), new THREE.MeshBasicMaterial({color:0xff3333}));
+  em.position.set(0, h/2+0.4, 0); m.add(em);
+  buildingGroup.add(m);
+  buildings.push({ mesh: m, basePos: m.position.clone(), baseRot: m.rotation.clone(), h, w, d, damaged: false, collapsed: false, winMat, emergLight: em, emergOn: false, isolated: isolatedMode, physBody: null, windowsBroken: false });
+}
+const spacing = 4.5;
+function buildCity() {
+  buildingGroup.clear();
+  buildings.length = 0;
+  for (let i = -5; i <= 5; i++) {
+    for (let j = -5; j <= 5; j++) {
+      if (Math.abs(i) < 1 && Math.abs(j) < 1) continue;
+      const w = 1.7 + Math.random()*1.5;
+      const d = 1.7 + Math.random()*1.5;
+      const h = 2.5 + Math.random()*11;
+      makeBuilding(i*spacing + (Math.random()-0.5)*0.7, j*spacing + (Math.random()-0.5)*0.7, w, d, h);
+    }
+  }
+}
+buildCity();
+
+// ---------- ARBOLES ----------
+const treeTrunks = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.12,0.18,1.2,6), new THREE.MeshStandardMaterial({color:0x5a3a22,roughness:0.9}), 80);
+const treeFoliage = new THREE.InstancedMesh(new THREE.ConeGeometry(0.9,2.2,7), new THREE.MeshStandardMaterial({color:0x2f6b3a,roughness:0.8}), 80);
+scene.add(treeTrunks); scene.add(treeFoliage);
+const treeData = [];
+let ti = 0;
+for (let i=0;i<120 && ti<80;i++){
+  const x = (Math.random()-0.5)*80; const z = (Math.random()-0.5)*80;
+  const onRoadX = Math.abs(x % 9) < 4.5; const onRoadZ = Math.abs(z % 9) < 4.5;
+  if (onRoadX && onRoadZ) continue;
+  const m1 = new THREE.Matrix4().makeTranslation(x,0.6,z);
+  const m2 = new THREE.Matrix4().makeTranslation(x,2.3,z);
+  treeTrunks.setMatrixAt(ti, m1);
+  treeFoliage.setMatrixAt(ti, m2);
+  treeData.push({baseX:x, baseZ:z, idx:ti});
+  ti++;
+}
+treeTrunks.count = ti; treeFoliage.count = ti;
+treeTrunks.instanceMatrix.needsUpdate = true;
+treeFoliage.instanceMatrix.needsUpdate = true;
+
+// ---------- LAMPARAS ----------
+function makeLamp(x,z) {
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08,0.1,4,8), new THREE.MeshStandardMaterial({color:0x555,metalness:0.6,roughness:0.4}));
+  pole.position.set(x,2,z); pole.castShadow=true; scene.add(pole);
+  const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.22,12,12), new THREE.MeshStandardMaterial({color:0xfff2c0,emissive:0xffe08a,emissiveIntensity:1.0}));
+  lamp.position.set(x,4.1,z); scene.add(lamp);
+  const light = new THREE.PointLight(0xffe08a, 0.15, 18, 2);
+  light.position.set(x,4,z); scene.add(light);
+  lampLights.push(light);
+  lamps.push({pole,lamp,light,x,z});
+}
+for (let i=-4;i<=4;i++){
+  for (let j=-4;j<=4;j++){
+    if (i===0 && j===0) continue;
+    const x = i*4.5 + 3.6; const z = j*4.5 + 3.6;
+    if (Math.abs(x)>46 || Math.abs(z)>46) continue;
+    if (Math.random()<0.55) makeLamp(x,z);
+  }
+}
+
+// ---------- SEMAFOROS ----------
+const semaphores = [];
+function makeSemaphore(x,z) {
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06,0.08,3.2,6), new THREE.MeshStandardMaterial({color:0x333,metalness:0.5}));
+  pole.position.set(x,1.6,z); pole.castShadow=true; scene.add(pole);
+  const box = new THREE.Mesh(new THREE.BoxGeometry(0.35,0.9,0.25), new THREE.MeshStandardMaterial({color:0x222}));
+  box.position.set(x,3.4,z); scene.add(box);
+  const lights = [];
+  ['red','yellow','green'].forEach((col,ci)=>{
+    const colr = col==='red'?0xff3333:col==='yellow'?0xffcc33:0x33ff66;
+    const m = new THREE.Mesh(new THREE.SphereGeometry(0.1,8,8), new THREE.MeshBasicMaterial({color:colr}));
+    m.position.set(x, 3.7 - ci*0.25, z+0.13); scene.add(m);
+    lights.push(m);
+  });
+  semaphores.push({box,lights,state:'green',timer:Math.random()*4, x,z});
+}
+for (let i=-3;i<=3;i++){
+  for (let j=-3;j<=3;j++){
+    if (Math.random()<0.4) {
+      const x = i*4.5 + 2.0; const z = j*4.5 - 2.0;
+      if (Math.abs(x)>40||Math.abs(z)>40) continue;
+      makeSemaphore(x,z);
+    }
+  }
+}
+
+// ---------- COCHES ----------
+const cars = [];
+const carGroup = new THREE.Group();
+scene.add(carGroup);
+const carColors = [0xd33a2c,0x2c5fd3,0xf2f2f2,0x1a1a1a,0xe8b21a,0x3a9d5b,0x8a4fd3];
+
+function makeCar(color) {
+  const g = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.BoxGeometry(1.5,0.45,0.75), new THREE.MeshStandardMaterial({color,roughness:0.4,metalness:0.3}));
+  body.position.y = 0.35; body.castShadow=true; g.add(body);
+  const cabin = new THREE.Mesh(new THREE.BoxGeometry(0.85,0.35,0.65), new THREE.MeshStandardMaterial({color:0x222,roughness:0.3,metalness:0.5}));
+  cabin.position.set(-0.1,0.72,0); cabin.castShadow=true; g.add(cabin);
+  const wGeo = new THREE.CylinderGeometry(0.18,0.18,0.12,12);
+  const wMat = new THREE.MeshStandardMaterial({color:0x111,roughness:0.9});
+  [[0.5,0.18,0.32],[0.5,0.18,-0.32],[-0.5,0.18,0.32],[-0.5,0.18,-0.32]].forEach(p=>{
+    const w = new THREE.Mesh(wGeo,wMat); w.rotation.z=Math.PI/2; w.position.set(p[0],p[1],p[2]); w.castShadow=true; g.add(w);
+  });
+  const hlMat = new THREE.MeshBasicMaterial({color:0xffffcc});
+  const hl = new THREE.Mesh(new THREE.SphereGeometry(0.07,8,8), hlMat);
+  hl.position.set(0.78,0.32,0.25); g.add(hl);
+  const hl2 = hl.clone(); hl2.position.z=-0.25; g.add(hl2);
+  const spot = new THREE.SpotLight(0xffffcc, 0.0, 25, Math.PI/6, 0.5, 1);
+  spot.position.set(0.8,0.35,0); spot.target.position.set(5,0,0);
+  g.add(spot); g.add(spot.target);
+  g.userData.spot = spot; g.userData.hlMat = hlMat;
+  return g;
+}
+
+const paths = [];
+function makeLoop(cx, cz, rx, rz) {
+  const pts = [
+    new THREE.Vector3(cx-rx, 0.15, cz-rz),
+    new THREE.Vector3(cx+rx, 0.15, cz-rz),
+    new THREE.Vector3(cx+rx, 0.15, cz+rz),
+    new THREE.Vector3(cx-rx, 0.15, cz+rz),
+  ];
+  pts.push(pts[0].clone());
+  const segs = []; let total = 0;
+  for (let i=0;i<pts.length-1;i++){
+    const d = pts[i].distanceTo(pts[i+1]);
+    segs.push({a:pts[i],b:pts[i+1],len:d,start:total});
+    total += d;
+  }
+  return {pts,segs,total};
+}
+paths.push(makeLoop(0,0, 40, 40));
+paths.push(makeLoop(0,0, 27, 27));
+paths.push(makeLoop(0,0, 13.5, 13.5));
+paths.push(makeLoop(-22, -22, 6, 6));
+paths.push(makeLoop(22, -22, 6, 6));
+paths.push(makeLoop(-22, 22, 6, 6));
+paths.push(makeLoop(22, 22, 6, 6));
+
+function pointOnPath(path, dist) {
+  const d = ((dist % path.total) + path.total) % path.total;
+  for (const s of path.segs) {
+    if (d >= s.start && d <= s.start + s.len) {
+      const t = (d - s.start) / s.len;
+      const p = s.a.clone().lerp(s.b, t);
+      const dir = s.b.clone().sub(s.a).normalize();
+      return {pos:p, dir};
+    }
+  }
+  return {pos:path.pts[0].clone(), dir:new THREE.Vector3(1,0,0)};
+}
+
+const carCount = 14;
+for (let i=0;i<carCount;i++){
+  const color = carColors[i % carColors.length];
+  const mesh = makeCar(color);
+  const path = paths[i % paths.length];
+  const t = Math.random() * path.total;
+  const info = pointOnPath(path, t);
+  mesh.position.copy(info.pos);
+  const angle = Math.atan2(info.dir.x, info.dir.z);
+  mesh.rotation.y = angle;
+  carGroup.add(mesh);
+  cars.push({mesh, path, dist:t, speed: 6 + Math.random()*6, laneOffset: (Math.random()-0.5)*1.2, baseSpeed: 6 + Math.random()*6, physBody: null});
+}
+
+// ---------- PERSONAS ----------
+const people = [];
+const peopleGroup = new THREE.Group();
+scene.add(peopleGroup);
+const personGeo = new THREE.CapsuleGeometry(0.18, 0.5, 4, 8);
+const personColors = [0x3366cc,0xcc3333,0xccaa33,0x33cc66,0x9933cc,0xffffff];
+for (let i=0;i<70;i++){
+  const color = personColors[Math.floor(Math.random()*personColors.length)];
+  const m = new THREE.Mesh(personGeo, new THREE.MeshStandardMaterial({color, roughness:0.7}));
+  const x = (Math.random()-0.5)*70; const z = (Math.random()-0.5)*70;
+  m.position.set(x, 0.4, z);
+  m.castShadow = true;
+  peopleGroup.add(m);
+  let best = safeZones[0], bd = 1e9;
+  safeZones.forEach(sz => { const dd = new THREE.Vector3(x,0,z).distanceTo(sz); if (dd<bd){bd=dd;best=sz;} });
+  people.push({mesh:m, target:best.clone(), speed: 1.2+Math.random()*0.8, evacuating:false, baseX:x, baseZ:z});
+}
+
+// ---------- GRIETAS ----------
+const cracks = [];
+const crackGroup = new THREE.Group();
+scene.add(crackGroup);
+function addCrack(x1,z1,x2,z2) {
+  const pts = [];
+  const segs = 10;
+  for (let i=0;i<=segs;i++){
+    const t = i/segs;
+    const x = x1 + (x2-x1)*t + (Math.random()-0.5)*0.8;
+    const z = z1 + (z2-z1)*t + (Math.random()-0.5)*0.8;
+    pts.push(new THREE.Vector3(x, 0.03, z));
+  }
+  const geo = new THREE.BufferGeometry().setFromPoints(pts);
+  const mat = new THREE.LineBasicMaterial({ color: 0x0a0a0a, linewidth: 2 });
+  const line = new THREE.Line(geo, mat);
+  crackGroup.add(line);
+  cracks.push(line);
+}
+
+// ---------- POLVO ----------
+const dustCount = 900;
+const dustGeo = new THREE.BufferGeometry();
+const dustPos = new Float32Array(dustCount*3);
+for (let i=0;i<dustCount;i++){ dustPos[i*3]=(Math.random()-0.5)*90; dustPos[i*3+1]=Math.random()*20; dustPos[i*3+2]=(Math.random()-0.5)*90; }
+dustGeo.setAttribute('position', new THREE.BufferAttribute(dustPos,3));
+const dustMat = new THREE.PointsMaterial({ color: 0xc0c8d8, size: 0.18, transparent: true, opacity: 0.0, depthWrite:false });
+const dust = new THREE.Points(dustGeo, dustMat);
+scene.add(dust);
+
+// ---------- HUMO ----------
+const smokeCount = 400;
+const smokeGeo = new THREE.BufferGeometry();
+const smokePos = new Float32Array(smokeCount*3);
+const smokeVel = new Float32Array(smokeCount*3);
+for (let i=0;i<smokeCount;i++){
+  smokePos[i*3]=(Math.random()-0.5)*90; smokePos[i*3+1]=Math.random()*5; smokePos[i*3+2]=(Math.random()-0.5)*90;
+  smokeVel[i*3]=(Math.random()-0.5)*0.02; smokeVel[i*3+1]=0.05+Math.random()*0.08; smokeVel[i*3+2]=(Math.random()-0.5)*0.02;
+}
+smokeGeo.setAttribute('position', new THREE.BufferAttribute(smokePos,3));
+const smokeMat = new THREE.PointsMaterial({ color: 0x888888, size: 0.6, transparent: true, opacity: 0.0, depthWrite:false });
+const smoke = new THREE.Points(smokeGeo, smokeMat);
+scene.add(smoke);
+
+// ---------- LLUVIA ----------
+const rainCount = 1500;
+const rainGeo = new THREE.BufferGeometry();
+const rainPos = new Float32Array(rainCount*3);
+for (let i=0;i<rainCount;i++){ rainPos[i*3]=(Math.random()-0.5)*100; rainPos[i*3+1]=Math.random()*60; rainPos[i*3+2]=(Math.random()-0.5)*100; }
+rainGeo.setAttribute('position', new THREE.BufferAttribute(rainPos,3));
+const rainMat = new THREE.PointsMaterial({ color: 0xaaccff, size: 0.15, transparent: true, opacity: 0.0, depthWrite:false });
+const rain = new THREE.Points(rainGeo, rainMat);
+scene.add(rain);
+let rainOn = false;
+document.getElementById('rain').addEventListener('click', e => {
+  rainOn = !rainOn;
+  e.target.classList.toggle('on', rainOn);
+  rainMat.opacity = rainOn ? 0.5 : 0.0;
+});
+
+// ---------- VIENTO ----------
+let windOn = false;
+// wind toggle removed from UI
+
+// ---------- RAYOS ----------
+let lightningOn = false;
+// lightning toggle removed from UI
+
+// ---------- NIEBLA ----------
+let fogOn = false;
+// fog toggle removed from UI
+
+// ---------- ONDAS P/S ----------
+let wavesOn = true;
+const waveRings = [];
+// waves toggle removed from UI
+
+// ---------- TSUNAMI ----------
+let tsunamiOn = true;
+let tsunamiActive = false;
+let tsunamiLevel = 0;
+let tsunamiStart = 0;
+// tsunami toggle removed from UI (auto)
+
+const waterGeo = new THREE.PlaneGeometry(200, 200, 60, 60);
+const waterMat = new THREE.MeshStandardMaterial({ color: 0x1a6fa8, transparent: true, opacity: 0.7, roughness: 0.1, metalness: 0.2 });
+const water = new THREE.Mesh(waterGeo, waterMat);
+water.rotation.x = -Math.PI/2;
+water.position.y = -8;
+water.visible = false;
+scene.add(water);
+const waterBase = waterGeo.attributes.position.array.slice();
+
+function triggerTsunami() {
+  if (!tsunamiOn) return;
+  tsunamiActive = true;
+  tsunamiStart = performance.now();
+  water.visible = true;
+  document.getElementById('sTsu').textContent = 'Sí';
+}
+
+// ---------- ESCOMBROS ----------
+const debris = [];
+const debrisGroup = new THREE.Group();
+scene.add(debrisGroup);
+function spawnDebris(x,z, withPhys=true) {
+  for (let i=0;i<6;i++){
+    const s = 0.15 + Math.random()*0.35;
+    const m = new THREE.Mesh(new THREE.BoxGeometry(s,s,s), new THREE.MeshStandardMaterial({color:0x888,roughness:0.9}));
+    m.position.set(x + (Math.random()-0.5)*2, 0.5, z + (Math.random()-0.5)*2);
+    m.rotation.set(Math.random()*Math.PI, Math.random()*Math.PI, Math.random()*Math.PI);
+    m.castShadow = true;
+    debrisGroup.add(m);
+    const item = {mesh:m, vx:(Math.random()-0.5)*0.4, vz:(Math.random()-0.5)*0.4, vy: Math.random()*0.6+0.2, life: 8+Math.random()*4, onGround:false, body:null};
+    if (withPhys) {
+      const body = new CANNON.Body({ mass: 0.5, shape: new CANNON.Box(new CANNON.Vec3(s/2,s/2,s/2)) });
+      body.position.set(m.position.x, m.position.y, m.position.z);
+      world.addBody(body);
+      item.body = body;
+    }
+    debris.push(item);
+  }
+}
+
+// ---------- VENTANAS QUE ESTALLAN ----------
+const glassParticles = [];
+function breakWindows(b) {
+  if (b.windowsBroken) return;
+  b.windowsBroken = true;
+  for (let i=0;i<15;i++){
+    const s = 0.08 + Math.random()*0.12;
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(s,s), new THREE.MeshBasicMaterial({color:0xaaddff, transparent:true, opacity:0.8, side:THREE.DoubleSide}));
+    m.position.set(b.basePos.x + (Math.random()-0.5)*b.w, b.h*0.3 + Math.random()*b.h*0.6, b.basePos.z + (Math.random()-0.5)*b.d);
+    m.rotation.set(Math.random()*Math.PI, Math.random()*Math.PI, Math.random()*Math.PI);
+    scene.add(m);
+    glassParticles.push({mesh:m, vx:(Math.random()-0.5)*0.6, vy:Math.random()*0.8+0.3, vz:(Math.random()-0.5)*0.6, life: 2+Math.random()*2});
+  }
+}
+
+// ---------- INCENDIOS ----------
+const fires = [];
+function addFire(x,y,z) {
+  const c = document.createElement('canvas'); c.width=64; c.height=64;
+  const ctx = c.getContext('2d');
+  const g = ctx.createRadialGradient(32,40,4,32,32,30);
+  g.addColorStop(0,'rgba(255,220,120,1)'); g.addColorStop(0.4,'rgba(255,120,40,0.8)'); g.addColorStop(1,'rgba(120,30,0,0)');
+  ctx.fillStyle=g; ctx.fillRect(0,0,64,64);
+  const tex = new THREE.CanvasTexture(c);
+  const mat = new THREE.SpriteMaterial({map:tex, transparent:true, blending:THREE.AdditiveBlending, depthWrite:false});
+  const sp = new THREE.Sprite(mat);
+  sp.position.set(x,y,z); sp.scale.set(2.5,2.5,1);
+  scene.add(sp);
+  fires.push({sprite:sp, baseY:y, phase:Math.random()*10});
+}
+
+// ---------- EPICENTRO ----------
+let epicenter = new THREE.Vector3(0,0,0);
+const epiMarker = new THREE.Group();
+const epiRing = new THREE.Mesh(new THREE.RingGeometry(1.5,2,40), new THREE.MeshBasicMaterial({color:0xff3333, transparent:true, opacity:0.7, side:THREE.DoubleSide}));
+epiRing.rotation.x = -Math.PI/2; epiMarker.add(epiRing);
+const epiDot = new THREE.Mesh(new THREE.SphereGeometry(0.4,16,16), new THREE.MeshBasicMaterial({color:0xff0000}));
+epiDot.position.y = 0.5; epiMarker.add(epiDot);
+scene.add(epiMarker);
+epiMarker.position.copy(epicenter);
+
+const raycaster = new THREE.Raycaster();
+const mouse = new THREE.Vector2();
+let mouseDownPos = null;
+let editorMode = false;
+document.getElementById('editor').addEventListener('click', e => {
+  editorMode = !editorMode;
+  e.target.classList.toggle('on', editorMode);
+});
+
+renderer.domElement.addEventListener('mousedown', e => { mouseDownPos = {x:e.clientX,y:e.clientY}; });
+renderer.domElement.addEventListener('mouseup', e => {
+  if (!mouseDownPos) return;
+  const dx = e.clientX - mouseDownPos.x; const dy = e.clientY - mouseDownPos.y;
+  if (Math.sqrt(dx*dx+dy*dy) < 5) {
+    mouse.x = (e.clientX / window.innerWidth) * 2 - 1;
+    mouse.y = -(e.clientY / window.innerHeight) * 2 + 1;
+    raycaster.setFromCamera(mouse, camera);
+    const hits = raycaster.intersectObject(ground);
+    if (hits.length > 0) {
+      const pt = hits[0].point;
+      if (editorMode) {
+        let removed = false;
+        for (let i=buildings.length-1;i>=0;i--){
+          const b = buildings[i];
+          const d = new THREE.Vector2(b.basePos.x, b.basePos.z).distanceTo(new THREE.Vector2(pt.x, pt.z));
+          if (d < 2.5) {
+            buildingGroup.remove(b.mesh);
+            buildings.splice(i,1);
+            removed = true;
+            break;
+          }
+        }
+        if (!removed) {
+          const w = 1.7 + Math.random()*1.5;
+          const d = 1.7 + Math.random()*1.5;
+          const h = 2.5 + Math.random()*11;
+          makeBuilding(pt.x, pt.z, w, d, h);
+        }
+      } else {
+        epicenter.copy(pt); epicenter.y = 0;
+        epiMarker.position.copy(epicenter);
+        document.getElementById('epiTxt').textContent = epicenter.x.toFixed(1) + ', ' + epicenter.z.toFixed(1);
+      }
+    }
+  }
+  mouseDownPos = null;
+});
+
+// ---------- SONIDO AMBIENTAL ----------
+let ambientSoundOn = false;
+let ambientNodes = null;
+function startAmbient() {
+  if (ambientNodes) return;
+  const ctx = new (window.AudioContext || window.webkitAudioContext)();
+  // viento (ruido filtrado)
+  const bufferSize = 2*ctx.sampleRate;
+  const noiseBuffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+  const output = noiseBuffer.getChannelData(0);
+  for (let i=0;i<bufferSize;i++) output[i] = Math.random()*2-1;
+  const noise = ctx.createBufferSource();
+  noise.buffer = noiseBuffer; noise.loop = true;
+  const filter = ctx.createBiquadFilter();
+  filter.type = 'lowpass'; filter.frequency.value = 400;
+  const gain = ctx.createGain(); gain.gain.value = 0.08;
+  noise.connect(filter).connect(gain).connect(ctx.destination);
+  noise.start();
+  // lluvia (ruido highpass)
+  const rainNoise = ctx.createBufferSource();
+  rainNoise.buffer = noiseBuffer; rainNoise.loop = true;
+  const rainFilter = ctx.createBiquadFilter();
+  rainFilter.type = 'highpass'; rainFilter.frequency.value = 2000;
+  const rainGain = ctx.createGain(); rainGain.gain.value = 0.0;
+  rainNoise.connect(rainFilter).connect(rainGain).connect(ctx.destination);
+  rainNoise.start();
+  ambientNodes = { ctx, noise, filter, gain, rainNoise, rainFilter, rainGain };
+}
+function stopAmbient() {
+  if (!ambientNodes) return;
+  try { ambientNodes.noise.stop(); ambientNodes.rainNoise.stop(); } catch(e){}
+  ambientNodes = null;
+}
+function updateAmbient() {
+  if (!ambientNodes) return;
+  ambientNodes.rainGain.gain.value = rainOn ? 0.06 : 0.0;
+  ambientNodes.gain.gain.value = windOn ? 0.15 : 0.08;
+  ambientNodes.filter.frequency.value = windOn ? 800 : 400;
+}
+document.getElementById('ambient').addEventListener('click', e => {
+  ambientSoundOn = !ambientSoundOn;
+  e.target.classList.toggle('on', ambientSoundOn);
+  if (ambientSoundOn) startAmbient(); else stopAmbient();
+});
+
+// ---------- ACCESIBILIDAD ----------
+let subtitlesOn = false;
+const subtitleBox = document.getElementById('subtitle');
+document.getElementById('subtitles').addEventListener('click', e => {
+  subtitlesOn = !subtitlesOn;
+  e.target.classList.toggle('on', subtitlesOn);
+  subtitleBox.style.display = subtitlesOn ? 'block' : 'none';
+});
+function showSubtitle(text) {
+  if (!subtitlesOn) return;
+  subtitleBox.textContent = text;
+  subtitleBox.style.display = 'block';
+  clearTimeout(showSubtitle._t);
+  showSubtitle._t = setTimeout(()=>{ subtitleBox.style.display='none'; }, 4000);
+}
+
+let hcOn = false;
+document.getElementById('hc').addEventListener('click', e => {
+  hcOn = !hcOn;
+  e.target.classList.toggle('on', hcOn);
+  document.body.classList.toggle('hc', hcOn);
+});
+
+let daltonOn = false;
+document.getElementById('dalton').addEventListener('click', e => {
+  daltonOn = !daltonOn;
+  e.target.classList.toggle('on', daltonOn);
+  document.body.classList.toggle('daltonic', daltonOn);
+});
+
+// ---------- AUDIO SISMICO (ya existente) ----------
+let audioCtx = null;
+let rumbleOsc = null, rumbleGain = null;
+let sirenOsc = null, sirenGain = null;
+function ensureAudio() { if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)(); }
+function startRumble(mag) {
+  ensureAudio();
+  if (rumbleOsc) return;
+  rumbleOsc = audioCtx.createOscillator();
+  rumbleGain = audioCtx.createGain();
+  rumbleOsc.type = 'sawtooth';
+  rumbleOsc.frequency.value = 28 + mag*3;
+  rumbleGain.gain.value = 0.0;
+  rumbleOsc.connect(rumbleGain).connect(audioCtx.destination);
+  rumbleOsc.start();
+  rumbleGain.gain.linearRampToValueAtTime(0.08 + mag*0.02, audioCtx.currentTime + 0.5);
+  showSubtitle('🔊 Temblor detectado. Magnitud ' + mag.toFixed(1));
+}
+function stopRumble() {
+  if (!rumbleOsc) return;
+  try { rumbleGain.gain.linearRampToValueAtTime(0, audioCtx.currentTime + 1.5); } catch(e){}
+  const o = rumbleOsc;
+  setTimeout(()=>{ try{o.stop();}catch(e){} }, 1600);
+  rumbleOsc = null; rumbleGain = null;
+}
+function startSiren() {
+  ensureAudio();
+  if (sirenOsc) return;
+  sirenOsc = audioCtx.createOscillator();
+  sirenGain = audioCtx.createGain();
+  sirenOsc.type = 'square';
+  sirenOsc.frequency.value = 660;
+  sirenGain.gain.value = 0.06;
+  sirenOsc.connect(sirenGain).connect(audioCtx.destination);
+  sirenOsc.start();
+  const lfo = audioCtx.createOscillator(); lfo.frequency.value = 2;
+  const lfoGain = audioCtx.createGain(); lfoGain.gain.value = 120;
+  lfo.connect(lfoGain).connect(sirenOsc.frequency);
+  lfo.start();
+  sirenOsc._lfo = lfo;
+  showSubtitle('🚨 Sirena de emergencia activada');
+}
+function stopSiren() {
+  if (!sirenOsc) return;
+  try { sirenGain.gain.linearRampToValueAtTime(0, audioCtx.currentTime + 0.5); } catch(e){}
+  const o = sirenOsc;
+  setTimeout(()=>{ try{o.stop(); if(o._lfo) o._lfo.stop();}catch(e){} }, 600);
+  sirenOsc = null; sirenGain = null;
+}
+
+// ---------- ESTADO ----------
+let shaking = false;
+let shakeStart = 0;
+let shakeDuration = 10;
+let magnitude = 6.5;
+let frequency = 4.0;
+let elapsed = 0;
+let dustOpacityTarget = 0;
+let damagedCount = 0;
+let collapsedCount = 0;
+let crackCount = 0;
+let powerOut = false;
+let victims = 0;
+let eduMode = false;
+let aftershockQueue = [];
+let aftershockCount = 0;
+let aftershockActive = null;
+let tsunamiTriggered = false;
+let simStep = 0;
+let simActive = false;
+
+const magSlider = document.getElementById('mag');
+const freqSlider = document.getElementById('freq');
+const durSlider = document.getElementById('dur');
+magSlider.addEventListener('input', e => { magnitude = parseFloat(e.target.value); document.getElementById('magVal').textContent = magnitude.toFixed(1); });
+freqSlider.addEventListener('input', e => { frequency = parseFloat(e.target.value); document.getElementById('freqVal').textContent = frequency.toFixed(1); });
+durSlider.addEventListener('input', e => { shakeDuration = parseInt(e.target.value); document.getElementById('durVal').textContent = shakeDuration; });
+
+// isolated toggle removed from UI
+// lowperf toggle removed from UI
+
+function resetScene() {
+  buildings.forEach(b => {
+    b.mesh.position.copy(b.basePos);
+    b.mesh.rotation.copy(b.baseRot);
+    b.mesh.scale.set(1,1,1);
+    b.mesh.visible = true;
+    b.damaged = false; b.collapsed = false; b.windowsBroken = false;
+    b.winMat.opacity = 0.0;
+    if (b.mesh.material && b.mesh.material.emissiveIntensity !== undefined) b.mesh.material.emissiveIntensity = 0.15;
+    b.emergOn = false;
+    b.emergLight.material.color.setHex(0xff3333);
+    if (b.physBody) { world.removeBody(b.physBody); b.physBody = null; }
+  });
+  const pos = groundGeo.attributes.position;
+  for (let i=0;i<pos.count;i++){ pos.setXYZ(i, groundBase[i*3], groundBase[i*3+1], groundBase[i*3+2]); }
+  pos.needsUpdate = true;
+  crackGroup.clear(); cracks.length = 0; crackCount = 0;
+  debrisGroup.clear(); debris.length = 0;
+  debris.forEach(d => { if (d.body) world.removeBody(d.body); });
+  glassParticles.forEach(g => scene.remove(g.mesh)); glassParticles.length = 0;
+  fires.forEach(f=>scene.remove(f.sprite)); fires.length = 0;
+  waveRings.forEach(r=>scene.remove(r)); waveRings.length = 0;
+  dustMat.opacity = 0; dustOpacityTarget = 0; smokeMat.opacity = 0;
+  damagedCount = 0; collapsedCount = 0; elapsed = 0; shaking = false; powerOut = false; victims = 0;
+  aftershockQueue = []; aftershockCount = 0; aftershockActive = null;
+  tsunamiActive = false; tsunamiTriggered = false; tsunamiLevel = 0;
+  water.visible = false; water.position.y = -8;
+  document.getElementById('sTsu').textContent = 'No';
+  lampLights.forEach(l=>{ l.intensity = nightMode?1.2:0.15; });
+  semaphores.forEach(s=>{ s.state='green'; s.timer=Math.random()*4; });
+  people.forEach(p=>{ p.mesh.position.set(p.baseX,0.4,p.baseZ); p.evacuating=false; });
+  cars.forEach(c=>{ c.physBody = null; });
+  stopRumble(); stopSiren();
+  updateStats();
+}
+document.getElementById('reset').addEventListener('click', resetScene);
+// night toggle removed from UI
+document.getElementById('edu').addEventListener('click', ()=>{
+  eduMode = !eduMode;
+  document.getElementById('edu').classList.toggle('on', eduMode);
+  document.getElementById('eduoverlay').style.display = eduMode ? 'block' : 'none';
+});
+
+// ---------- GRABAR VIDEO ----------
+let mediaRecorder = null;
+let recordedChunks = [];
+// video recording removed from UI
+
+// screenshot removed from UI
+
+// qr sharing removed from UI
+
+// Simulacro guiado
+const simSteps = [
+  '1. Agáchate, cúbrete y sujétate (Drop, Cover, Hold on).',
+  '2. Aléjate de ventanas y objetos que puedan caer.',
+  '3. Si estás afuera, ve a una zona abierta (círculos verdes).',
+  '4. No uses ascensores ni escaleras durante el sismo.',
+  '5. Tras el sismo, revisa fugas de gas y corta la luz si hay daños.',
+  '6. Ten un kit de emergencia: agua, comida, radio, linterna.',
+  '7. Si hay tsunami, sube a terreno alto inmediatamente.',
+];
+function renderSimSteps() {
+  const cont = document.getElementById('simsteps');
+  cont.innerHTML = '';
+  simSteps.forEach((s,i)=>{
+    const div = document.createElement('div');
+    div.className = 'step' + (i < simStep ? ' done' : (i === simStep ? ' active' : ''));
+    div.textContent = s;
+    cont.appendChild(div);
+  });
+}
+document.getElementById('simulacro').addEventListener('click', ()=>{
+  simActive = true; simStep = 0;
+  document.getElementById('simoverlay').style.display = 'block';
+  renderSimSteps();
+});
+document.getElementById('simnext').addEventListener('click', ()=>{
+  simStep = Math.min(simSteps.length, simStep+1);
+  renderSimSteps();
+  if (simStep >= simSteps.length) {
+    setTimeout(()=>{ document.getElementById('simoverlay').style.display='none'; simActive=false; }, 1500);
+  }
+});
+document.getElementById('simclose').addEventListener('click', ()=>{
+  document.getElementById('simoverlay').style.display='none'; simActive=false;
+});
+
+const cases = {
+  mexico: {mag:8.1, dur:120, freq:3.5, epi:[15,-8], info:'México 1985: sismo de 8.1 en la costa de Michoacán. Derrumbó edificios en CDMX, ~10000 víctimas. Marcó el inicio de la protección civil moderna.'},
+  chile: {mag:8.8, dur:180, freq:4.0, epi:[-20,5], info:'Chile 2010: sismo de 8.8 en Maule. Generó tsunami. Excelente preparación sísmica redujo víctimas. ~500 muertos.'},
+  japan: {mag:9.0, dur:300, freq:3.0, epi:[30,-15], info:'Japón 2011: megaterremoto de 9.0 en Tohoku. Tsunami devastador, accidente nuclear Fukushima. ~20000 víctimas.'},
+  turkey: {mag:7.8, dur:65, freq:4.5, epi:[-10,12], info:'Turquía 2023: sismo de 7.8 en Kahramanmaraş. Edificios colapsaron por mala construcción. ~50000 víctimas.'},
+};
+document.querySelectorAll('.hist').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const c = cases[btn.dataset.case];
+    if (!c) return;
+    magSlider.value = c.mag; freqSlider.value = c.freq; durSlider.value = Math.min(30,c.dur/6);
+    magnitude = c.mag; frequency = c.freq; shakeDuration = Math.min(30, Math.round(c.dur/6));
+    document.getElementById('magVal').textContent = magnitude.toFixed(1);
+    document.getElementById('freqVal').textContent = frequency.toFixed(1);
+    document.getElementById('durVal').textContent = shakeDuration;
+    epicenter.set(c.epi[0], 0, c.epi[1]);
+    epiMarker.position.copy(epicenter);
+    document.getElementById('epiTxt').textContent = epicenter.x.toFixed(1) + ', ' + epicenter.z.toFixed(1);
+    const ci = document.getElementById('caseinfo');
+    ci.textContent = c.info;
+    ci.style.display = 'block';
+    clearTimeout(ci._t);
+    ci._t = setTimeout(()=>{ ci.style.display='none'; }, 8000);
+    showSubtitle(c.info);
+  });
+});
+
+function trigger() {
+  if (shaking) return;
+  resetScene();
+  shaking = true;
+  shakeStart = performance.now();
+  shakeDuration = parseInt(durSlider.value);
+  magnitude = parseFloat(magSlider.value);
+  frequency = parseFloat(freqSlider.value);
+  dustOpacityTarget = Math.min(0.7, (magnitude-3.5)*0.13);
+  smokeMat.opacity = Math.min(0.5, (magnitude-4)*0.1);
+  powerOut = nightMode && magnitude >= 6.0;
+  if (powerOut) lampLights.forEach(l => l.intensity = 0);
+  startRumble(magnitude);
+  if (magnitude >= 6.5) startSiren();
+  if (magnitude >= 4.5) people.forEach(p => p.evacuating = true);
+  if (magnitude >= 6.0) {
+    const n = Math.min(5, Math.round((magnitude-5)*2));
+    for (let i=0;i<n;i++) {
+      aftershockQueue.push({mag: magnitude - 0.8 - i*0.5, delay: (i+1)*12 + Math.random()*6});
+    }
+  }
+  if (wavesOn) spawnWaveRings();
+  if (tsunamiOn && (Math.abs(epicenter.x) > 30 || Math.abs(epicenter.z) > 30)) {
+    setTimeout(() => { if (shaking || elapsed < shakeDuration+5) triggerTsunami(); }, 4000);
+  }
+  showSubtitle('Sismo iniciado. Magnitud ' + magnitude.toFixed(1));
+}
+document.getElementById('play').addEventListener('click', trigger);
+
+function spawnWaveRings() {
+  const pRing = new THREE.Mesh(new THREE.RingGeometry(0.5,1.2,64), new THREE.MeshBasicMaterial({color:0xff4444, transparent:true, opacity:0.6, side:THREE.DoubleSide}));
+  pRing.rotation.x = -Math.PI/2; pRing.position.copy(epicenter); pRing.position.y = 0.05;
+  scene.add(pRing);
+  const sRing = new THREE.Mesh(new THREE.RingGeometry(0.5,1.2,64), new THREE.MeshBasicMaterial({color:0x4444ff, transparent:true, opacity:0.6, side:THREE.DoubleSide}));
+  sRing.rotation.x = -Math.PI/2; sRing.position.copy(epicenter); sRing.position.y = 0.06;
+  scene.add(sRing);
+  waveRings.push(pRing, sRing);
+  pRing.userData = {type:'P', speed: 40, birth: performance.now(), maxR: 80};
+  sRing.userData = {type:'S', speed: 20, birth: performance.now(), maxR: 80};
+}
+
+// Stats
+const sMag=document.getElementById('sMag'), sTime=document.getElementById('sTime'), sInt=document.getElementById('sInt'),
+      sPga=document.getElementById('sPga'), sDmg=document.getElementById('sDmg'), sCrk=document.getElementById('sCrk'),
+      sVic=document.getElementById('sVic'), sPpl=document.getElementById('sPpl'), sTsu=document.getElementById('sTsu'),
+      sPop=document.getElementById('sPop'), sEcon=document.getElementById('sEcon');
+function mercalli(m) {
+  if (m < 3) return 'II-III Leve';
+  if (m < 4.5) return 'IV Moderado';
+  if (m < 6) return 'VI-VII Fuerte';
+  if (m < 7) return 'VIII Muy fuerte';
+  if (m < 8) return 'IX Devastador';
+  return 'X+ Catastrófico';
+}
+function updateStats() {
+  sMag.textContent = (shaking || elapsed>0) ? magnitude.toFixed(1) : '—';
+  sTime.textContent = elapsed.toFixed(1) + ' s';
+  sInt.textContent = (shaking || elapsed>0) ? mercalli(magnitude) : '—';
+  const pga = (shaking||elapsed>0) ? (Math.pow(10, magnitude-1.5)*0.01).toFixed(3) : '—';
+  sPga.textContent = pga + (pga!=='—'?' g':'');
+  sDmg.textContent = damagedCount + '/' + collapsedCount;
+  sCrk.textContent = crackCount;
+  sVic.textContent = victims;
+  sPpl.textContent = people.filter(p=>p.evacuating).length;
+  const econ = (damagedCount*2160000 + collapsedCount*45000000).toLocaleString('es-MX');
+  sEcon.textContent = econ + ' MXN';
+}
+
+const waveCanvas = document.getElementById('wave');
+const wctx = waveCanvas.getContext('2d');
+function drawWave(t, mag, shaking) {
+  const w = waveCanvas.width = waveCanvas.clientWidth*2;
+  const h = waveCanvas.height = waveCanvas.clientHeight*2;
+  wctx.clearRect(0,0,w,h);
+  wctx.fillStyle = 'rgba(0,0,0,0.3)'; wctx.fillRect(0,0,w,h);
+  wctx.strokeStyle = '#7ad7ff'; wctx.lineWidth = 2;
+  wctx.beginPath();
+  const amp = shaking ? (mag/9)*(h*0.35) : (elapsed>0 ? 2 : 0);
+  for (let x=0;x<w;x++){
+    const phase = (x/w)*Math.PI*8 + t*(shaking? frequency*2 : 1);
+    const y = h/2 + Math.sin(phase)*amp + (shaking? (Math.random()-0.5)*amp*0.4 : 0);
+    if (x===0) wctx.moveTo(x,y); else wctx.lineTo(x,y);
+  }
+  wctx.stroke();
+}
+
+// ---------- ANIMACION ----------
+const clock = new THREE.Clock();
+let lastCrackTime = 0;
+let lastDebrisTime = 0;
+let lastSmokeTime = 0;
+let lastLightning = 0;
+
+function animate() {
+  requestAnimationFrame(animate);
+  const dt = Math.min(clock.getDelta(), 0.05);
+  const now = performance.now();
+
+  world.step(1/60, dt, 3);
+  physBodies.forEach(({mesh, body}) => {
+    mesh.position.copy(body.position);
+    mesh.quaternion.copy(body.quaternion);
+  });
+
+  if (windOn) {
+    const rp = rainGeo.attributes.position;
+    for (let i=0;i<rainCount;i++){
+      rp.array[i*3] += 0.3*dt*60;
+      rp.array[i*3+2] += 0.1*dt*60;
+      if (rp.array[i*3] > 50) rp.array[i*3] = -50;
+    }
+    rp.needsUpdate = true;
+  }
+
+  if (lightningOn && now - lastLightning > 3000 + Math.random()*4000) {
+    lastLightning = now;
+    sun.intensity = 3.0;
+    setTimeout(()=>{ sun.intensity = nightMode?0.05:1.2; }, 80);
+    const pts = [];
+    let x = (Math.random()-0.5)*60, z = (Math.random()-0.5)*60;
+    let y = 40;
+    for (let i=0;i<8;i++){ pts.push(new THREE.Vector3(x,y,z)); x+=(Math.random()-0.5)*4; y-=5; z+=(Math.random()-0.5)*4; }
+    const geo = new THREE.BufferGeometry().setFromPoints(pts);
+    const mat = new THREE.LineBasicMaterial({color:0xffffff});
+    const bolt = new THREE.Line(geo, mat);
+    scene.add(bolt);
+    setTimeout(()=>scene.remove(bolt), 150);
+    showSubtitle('⚡ Rayo');
+  }
+
+  updateAmbient();
+
+  cars.forEach(c => {
+    let speed = c.baseSpeed;
+    if (shaking) {
+      if (magnitude >= 5.0) speed = 0;
+      else speed = c.baseSpeed * Math.max(0.3, 1 - (magnitude-3)*0.15);
+    }
+    if (powerOut) speed = Math.min(speed, c.baseSpeed*0.4);
+    c.dist += speed * dt;
+    const info = pointOnPath(c.path, c.dist);
+    c.mesh.position.copy(info.pos);
+    const left = new THREE.Vector3(-info.dir.z, 0, info.dir.x);
+    c.mesh.position.addScaledVector(left, c.laneOffset);
+    c.mesh.position.y = 0.15;
+    const angle = Math.atan2(info.dir.x, info.dir.z);
+    c.mesh.rotation.y = angle;
+    c.mesh.children.forEach(ch => { if (ch.geometry && ch.geometry.type==='CylinderGeometry') ch.rotation.x += speed*dt*2; });
+    const spot = c.mesh.userData.spot;
+    if (nightMode || shaking) spot.intensity = 1.2; else spot.intensity = 0.0;
+  });
+
+  semaphores.forEach(s => {
+    if (shaking) {
+      s.lights.forEach((l,i)=>{ l.material.color.setHex(i===0?0xff3333:0x222222); });
+      return;
+    }
+    s.timer -= dt;
+    if (s.timer <= 0) {
+      if (s.state==='green'){ s.state='yellow'; s.timer=2; }
+      else if (s.state==='yellow'){ s.state='red'; s.timer=4; }
+      else { s.state='green'; s.timer=5; }
+    }
+    s.lights.forEach((l,i)=>{
+      const on = (s.state==='red'&&i===0)||(s.state==='yellow'&&i===1)||(s.state==='green'&&i===2);
+      l.material.color.setHex(on ? (i===0?0xff3333:i===1?0xffcc33:0x33ff66) : 0x222222);
+    });
+  });
+
+  people.forEach(p => {
+    if (p.evacuating) {
+      const dir = p.target.clone().sub(p.mesh.position); dir.y = 0;
+      const d = dir.length();
+      if (d > 0.5) {
+        dir.normalize();
+        p.mesh.position.x += dir.x * p.speed * dt;
+        p.mesh.position.z += dir.z * p.speed * dt;
+        p.mesh.position.y = 0.4;
+        p.mesh.rotation.y = Math.atan2(dir.x, dir.z);
+      }
+    }
+  });
+
+  if (rainOn) {
+    const rp = rainGeo.attributes.position;
+    for (let i=0;i<rainCount;i++){
+      rp.array[i*3+1] -= 0.8 + Math.random()*0.4;
+      if (rp.array[i*3+1] < 0) { rp.array[i*3+1] = 60; rp.array[i*3] = (Math.random()-0.5)*100; rp.array[i*3+2] = (Math.random()-0.5)*100; }
+    }
+    rp.needsUpdate = true;
+  }
+
+  waveRings.forEach(r => {
+    const u = r.userData;
+    const age = (now - u.birth)/1000;
+    const radius = u.speed * age;
+    r.scale.set(radius, radius, 1);
+    r.material.opacity = Math.max(0, 0.6 - radius/u.maxR*0.6);
+    if (radius > u.maxR) { r.visible = false; }
+  });
+
+  if (shaking) {
+    lamps.forEach(l => {
+      if (powerOut) { l.light.intensity = 0; return; }
+      if (Math.random() < 0.02) l.light.intensity *= 0.4;
+      else l.light.intensity = nightMode ? 1.2 : 0.15;
+    });
+  }
+
+  for (let i = aftershockQueue.length-1; i >= 0; i--) {
+    const a = aftershockQueue[i];
+    if (elapsed >= a.delay) {
+      aftershockQueue.splice(i,1);
+      aftershockCount++;
+      aftershockActive = {mag: a.mag, start: performance.now(), dur: Math.max(4, a.mag)};
+    }
+  }
+
+  if (shaking) {
+    elapsed = (now - shakeStart)/1000;
+    if (elapsed >= shakeDuration) {
+      shaking = false;
+      stopRumble(); stopSiren();
+      showSubtitle('Sismo finalizado. Revisa daños.');
+    }
+    const t2 = elapsed;
+    const amp = Math.pow(magnitude/9, 1.6) * 0.65;
+
+    buildings.forEach((b, idx) => {
+      const dist = b.basePos.distanceTo(epicenter);
+      const isoFactor = (isolatedMode && b.isolated) ? 0.35 : 1.0;
+      const localAmp = amp * Math.exp(-dist * 0.04) * isoFactor;
+      const phase = idx * 0.37;
+      const sx = Math.sin(t2*frequency*2*Math.PI + phase) * localAmp * (0.5 + Math.random()*0.08);
+      const sz = Math.cos(t2*frequency*2*Math.PI*1.3 + phase*2) * localAmp * (0.5 + Math.random()*0.08);
+      const rot = Math.sin(t2*frequency*2*Math.PI + phase) * localAmp * 0.09;
+      b.mesh.position.x = b.basePos.x + sx;
+      b.mesh.position.z = b.basePos.z + sz;
+      b.mesh.rotation.z = rot;
+      b.mesh.rotation.x = Math.sin(t2*frequency*2*Math.PI*0.7+phase)*localAmp*0.06;
+      b.winMat.opacity = powerOut ? 0 : (0.15 + Math.random()*0.25);
+      b.mesh.material.emissiveIntensity = powerOut ? 0 : 0.15;
+      if (b.damaged) {
+        b.emergOn = (Math.sin(now*0.02+idx) > 0);
+        b.emergLight.material.color.setHex(b.emergOn ? 0xff3333 : 0x330000);
+      }
+      if (b.damaged && !b.windowsBroken && Math.random() < 0.3) {
+        breakWindows(b);
+      }
+      if (!b.damaged && magnitude > 5.5 && b.h > 5 && Math.random() < 0.003*(magnitude-4.5)*Math.exp(-dist*0.05)) {
+        b.damaged = true;
+        damagedCount++;
+        b.mesh.rotation.z += (Math.random()-0.5)*0.9;
+        b.mesh.rotation.x += (Math.random()-0.5)*0.6;
+        b.mesh.scale.y *= 0.92 + Math.random()*0.06;
+        spawnDebris(b.basePos.x, b.basePos.z);
+        if (Math.random() < 0.4) addFire(b.basePos.x, b.h*0.5, b.basePos.z);
+        victims += 2;
+        if (magnitude >= 7.5 && Math.random() < 0.35) {
+          b.collapsed = true;
+          collapsedCount++;
+          b.mesh.userData.collapsing = true;
+          victims += 50;
+          const body = new CANNON.Body({ mass: b.h*0.5, shape: new CANNON.Box(new CANNON.Vec3(b.w/2, b.h/2, b.d/2)) });
+          body.position.set(b.mesh.position.x, b.mesh.position.y, b.mesh.position.z);
+          body.angularVelocity.set((Math.random()-0.5)*2, (Math.random()-0.5)*2, (Math.random()-0.5)*2);
+          world.addBody(body);
+          b.physBody = body;
+          physBodies.push({mesh:b.mesh, body});
+        }
+      }
+      if (b.collapsed && b.mesh.userData.collapsing) {
+        if (b.physBody) {
+          b.mesh.userData.collapsing = false;
+        } else {
+          b.mesh.scale.y *= 0.92;
+          b.mesh.position.y -= 0.15;
+          b.mesh.rotation.z += 0.02 * (Math.random()>0.5?1:-1);
+          if (b.mesh.scale.y < 0.08) { b.mesh.scale.y = 0.08; b.mesh.userData.collapsing = false; b.mesh.visible = false; }
+        }
+      }
+    });
+
+    const pos = groundGeo.attributes.position;
+    for (let i=0;i<pos.count;i++){
+      const x = groundBase[i*3]; const z = groundBase[i*3+2];
+      const dx = x - epicenter.x; const dz = z - epicenter.z;
+      const rad = Math.sqrt(dx*dx+dz*dz);
+      const wave = Math.sin(rad*0.35 - t2*frequency*3.2) * amp * 0.45 * Math.exp(-rad*0.02);
+      const noise = Math.sin(x*0.7 + t2*frequency*2)*Math.cos(z*0.9 + t2*frequency*1.6)*amp*0.3;
+      pos.setY(i, groundBase[i*3+1] + wave + noise);
+    }
+    pos.needsUpdate = true;
+
+    const crackInterval = magnitude >= 7 ? 250 : 500;
+    const crackMax = magnitude >= 7 ? 120 : 60;
+    if (now - lastCrackTime > crackInterval && crackCount < crackMax) {
+      lastCrackTime = now;
+      const r = 32;
+      const a1 = Math.random()*Math.PI*2;
+      const len = 5 + Math.random()*10;
+      const cx = epicenter.x + Math.cos(a1)*Math.random()*r*0.6;
+      const cz = epicenter.z + Math.sin(a1)*Math.random()*r*0.6;
+      addCrack(cx, cz, cx + Math.cos(a1+0.8)*len, cz + Math.sin(a1+0.8)*len);
+      if (magnitude >= 7) {
+        const a2 = a1 + Math.PI/2;
+        addCrack(cx, cz, cx + Math.cos(a2+0.5)*len*0.8, cz + Math.sin(a2+0.5)*len*0.8);
+      }
+      crackCount = cracks.length;
+    }
+    if (now - lastDebrisTime > 900 && damagedCount>0) {
+      lastDebrisTime = now;
+      const b = buildings[Math.floor(Math.random()*buildings.length)];
+      spawnDebris(b.basePos.x, b.basePos.z);
+    }
+    if (now - lastSmokeTime > 100) { lastSmokeTime = now; smokeMat.opacity = Math.min(0.5, (magnitude-4)*0.1); }
+
+    dustMat.opacity += (dustOpacityTarget - dustMat.opacity)*0.06;
+    const dp = dustGeo.attributes.position;
+    for (let i=0;i<dustCount;i++){
+      dp.array[i*3+1] += 0.05 + Math.random()*0.08;
+      if (dp.array[i*3+1] > 20) dp.array[i*3+1] = 0;
+      dp.array[i*3] += (Math.random()-0.5)*0.12;
+      dp.array[i*3+2] += (Math.random()-0.5)*0.12;
+    }
+    dp.needsUpdate = true;
+
+    const sp = smokeGeo.attributes.position;
+    for (let i=0;i<smokeCount;i++){
+      sp.array[i*3] += smokeVel[i*3];
+      sp.array[i*3+1] += smokeVel[i*3+1];
+      sp.array[i*3+2] += smokeVel[i*3+2];
+      if (sp.array[i*3+1] > 18) { sp.array[i*3+1]=0; sp.array[i*3]=(Math.random()-0.5)*90; sp.array[i*3+2]=(Math.random()-0.5)*90; }
+    }
+    sp.needsUpdate = true;
+
+    treeData.forEach((tr,i)=>{
+      const phase = i*0.5;
+      const m1 = new THREE.Matrix4().makeTranslation(tr.baseX + Math.sin(t2*frequency*2*Math.PI+phase)*amp*0.25, 0.6, tr.baseZ + Math.cos(t2*frequency*2*Math.PI*1.2+phase)*amp*0.25);
+      const m2 = new THREE.Matrix4().makeTranslation(tr.baseX + Math.sin(t2*frequency*2*Math.PI+phase)*amp*0.25, 2.3, tr.baseZ + Math.cos(t2*frequency*2*Math.PI*1.2+phase)*amp*0.25);
+      treeTrunks.setMatrixAt(tr.idx, m1);
+      treeFoliage.setMatrixAt(tr.idx, m2);
+    });
+    treeTrunks.instanceMatrix.needsUpdate = true;
+    treeFoliage.instanceMatrix.needsUpdate = true;
+
+    fires.forEach(f=>{
+      f.sprite.scale.set(2.5+Math.sin(now*0.01+f.phase)*0.6, 2.5+Math.cos(now*0.012+f.phase)*0.6,1);
+      f.sprite.position.y = f.baseY + Math.sin(now*0.008+f.phase)*0.3;
+    });
+  } else {
+    dustMat.opacity *= 0.97;
+    smokeMat.opacity *= 0.98;
+    buildings.forEach(b => {
+      if (b.mesh.material && b.mesh.material.emissiveIntensity !== undefined) b.mesh.material.emissiveIntensity = powerOut ? 0 : 0.15;
+      if (!b.physBody) {
+        b.mesh.position.lerp(b.basePos, 0.06);
+        b.mesh.rotation.x *= 0.92;
+        b.mesh.rotation.z *= 0.92;
+        b.mesh.scale.y += (1 - b.mesh.scale.y)*0.08;
+      }
+      b.winMat.opacity *= 0.95;
+    });
+    treeData.forEach(tr=>{
+      const m1 = new THREE.Matrix4().makeTranslation(tr.baseX, 0.6, tr.baseZ);
+      const m2 = new THREE.Matrix4().makeTranslation(tr.baseX, 2.3, tr.baseZ);
+      treeTrunks.setMatrixAt(tr.idx, m1);
+      treeFoliage.setMatrixAt(tr.idx, m2);
+    });
+    treeTrunks.instanceMatrix.needsUpdate = true;
+    treeFoliage.instanceMatrix.needsUpdate = true;
+    const pos = groundGeo.attributes.position;
+    for (let i=0;i<pos.count;i++){
+      const y = pos.getY(i);
+      const target = groundBase[i*3+1];
+      pos.setY(i, y + (target-y)*0.1);
+    }
+    pos.needsUpdate = true;
+    for (let di = debris.length-1; di >= 0; di--) {
+      const d = debris[di];
+      if (d.body) continue;
+      d.vy -= 0.02;
+      d.mesh.position.x += d.vx*dt*2;
+      d.mesh.position.y += d.vy*dt*2;
+      d.mesh.position.z += d.vz*dt*2;
+      d.mesh.rotation.x += 0.1; d.mesh.rotation.z += 0.08;
+      if (d.mesh.position.y < 0.05) { d.mesh.position.y = 0.05; d.vy=0; d.vx*=0.9; d.vz*=0.9; d.onGround=true; }
+      d.life -= dt;
+      if (d.life <= 0) { debrisGroup.remove(d.mesh); debris.splice(di,1); }
+    }
+    for (let gi = glassParticles.length-1; gi >= 0; gi--) {
+      const g = glassParticles[gi];
+      g.vy -= 0.02;
+      g.mesh.position.x += g.vx*dt*2;
+      g.mesh.position.y += g.vy*dt*2;
+      g.mesh.position.z += g.vz*dt*2;
+      g.mesh.rotation.x += 0.15;
+      g.life -= dt;
+      g.mesh.material.opacity = Math.max(0, g.life/2);
+      if (g.life <= 0) { scene.remove(g.mesh); glassParticles.splice(gi,1); }
+    }
+    fires.forEach(f => { f.sprite.material.opacity *= 0.999; });
+    if (!powerOut) lampLights.forEach(l=>{ l.intensity = nightMode?1.2:0.15; });
+  }
+
+  if (aftershockActive) {
+    const a = aftershockActive;
+    const ae = (now - a.start)/1000;
+    if (ae < a.dur) {
+      const aamp = Math.pow(a.mag/9,1.6)*0.3;
+      buildings.forEach((b,idx)=>{
+        if (b.physBody) return;
+        const phase = idx*0.37;
+        b.mesh.position.x = b.basePos.x + Math.sin(ae*frequency*2*Math.PI+phase)*aamp*0.4;
+        b.mesh.position.z = b.basePos.z + Math.cos(ae*frequency*2*Math.PI*1.3+phase*2)*aamp*0.4;
+      });
+    } else {
+      aftershockActive = null;
+    }
+  }
+
+  if (tsunamiActive) {
+    const age = (now - tsunamiStart)/1000;
+    tsunamiLevel = Math.min(1, age/8);
+    water.position.y = -8 + tsunamiLevel*9;
+    water.visible = true;
+    const wp = waterGeo.attributes.position;
+    for (let i=0;i<wp.count;i++){
+      const x = waterBase[i*3]; const z = waterBase[i*3+2];
+      const wave = Math.sin(x*0.15 + now*0.002)*0.3 + Math.cos(z*0.12 + now*0.0015)*0.3;
+      wp.setY(i, waterBase[i*3+1] + wave*tsunamiLevel);
+    }
+    wp.needsUpdate = true;
+    if (tsunamiLevel > 0.3) {
+      buildings.forEach(b => {
+        if (b.collapsed) return;
+        if ((Math.abs(b.basePos.x) > 30 || Math.abs(b.basePos.z) > 30) && b.basePos.y < 2) {
+          if (!b.damaged && Math.random() < 0.005) {
+            b.damaged = true; damagedCount++;
+            spawnDebris(b.basePos.x, b.basePos.z);
+            if (Math.random() < 0.4) addFire(b.basePos.x, b.h*0.5, b.basePos.z);
+          }
+        }
+      });
+    }
+    if (age > 25) { tsunamiActive = false; water.visible = false; document.getElementById('sTsu').textContent = 'No'; }
+  }
+
+  controls.update();
+  if (lowPerf) renderer.render(scene, camera); else composer.render();
+  updateStats();
+  const tcur = shaking ? elapsed : elapsed;
+  drawWave(tcur, magnitude, shaking);
+}
+
+animate();
+
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth/window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  composer.setSize(window.innerWidth, window.innerHeight);
+});
+
+// PWA service worker
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+
+setNight(false);
+applyTimeOfDay(14);
+</script>
+</body>
+</html>
